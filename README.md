@@ -6,11 +6,12 @@ A lightweight command-line utility implemented in modern C++20 for block-wise fi
 
 * **Block-wise Binary Copying:** Reads binary data from an input file and writes it block by block to an output file.
 * **Configurable Block Size (`bs=`):** Sets the buffer/block size in bytes (default: `512` bytes).
-* **Configurable Block Count (`count=`):** Sets the maximum number of blocks to copy (default: `1` block).
-* **Strict Argument Parsing (`std::from_chars`):** Validates positive numeric arguments without locale overhead or partial-string acceptance (e.g., rejecting `123abc` or `0`).
+* **Optional Block Count (`count=`):** Limits the number of blocks to copy when specified; copies until end-of-file (`EOF`) when omitted.
+* **Binary Size Suffixes (`K`/`k`, `M`/`m`, `G`/`g`):** Supports multipliers of $1024^1$, $1024^2$, and $1024^3$ for both `bs=` and `count=` with overflow checking.
+* **Strict Argument Parsing (`std::from_chars`):** Validates positive numeric arguments without locale overhead or partial-string acceptance (e.g., rejecting `123abc`, `0`, or invalid suffixes).
 * **Partial Block & EOF Handling:** Reliably detects end-of-file (`EOF`) as well as partial blocks and terminates the copy loop cleanly.
-* **Status Output (`dd`-style):** Prints the number of full and partial blocks read/written (`records in` / `records out`), total bytes copied, and the block size used upon completion.
-* **Explicit Error Handling:** Immediately reports missing required parameters (`if=`, `of=`), file open failures, and write errors via exceptions.
+* **Status Output (`dd`-style):** Prints full and partial block counts (`records in` / `records out`), total bytes copied, and the block size used upon completion.
+* **Explicit Error Handling:** Immediately reports missing required parameters (`if=`, `of=`), file open failures, and write errors.
 
 ## Project Structure
 
@@ -46,7 +47,7 @@ g++ -O3 -std=c++20 -Wall -Wextra -pedantic -Weffc++ main.cpp argv_parser.cpp -o 
 ## Usage
 
 ```bash
-./dd-cpp if=<input_file> of=<output_file> [bs=<bytes>] [count=<number>]
+./dd-cpp if=<input_file> of=<output_file> [bs=<size>[K|M|G]] [count=<number>[K|M|G]]
 ```
 
 ### Parameters
@@ -55,15 +56,21 @@ g++ -O3 -std=c++20 -Wall -Wextra -pedantic -Weffc++ main.cpp argv_parser.cpp -o 
 | :--- | :--- | :--- |
 | `if=<path>` | Path to the input file | *required* |
 | `of=<path>` | Path to the output file | *required* |
-| `bs=<number>` | Block size in bytes (positive integer $> 0$) | `512` |
-| `count=<number>` | Number of blocks to copy (positive integer $> 0$) | `1` |
+| `bs=<size>` | Block size in bytes (positive value $> 0$, optional `K`/`k`, `M`/`m`, `G`/`g` suffix) | `512` |
+| `count=<number>` | Number of blocks to copy (positive value $> 0$, optional `K`/`k`, `M`/`m`, `G`/`g` suffix) | *until EOF* |
 
-### Example
+## Examples
 
-Copy 10 blocks of 4096 bytes each from `input.bin` to `output.bin`:
+Copy until `EOF` using 64 KiB blocks:
 
 ```bash
-./dd-cpp if=input.bin of=output.bin bs=4096 count=10
+./dd-cpp if=input.bin of=output.bin bs=64K
+```
+
+Copy 10 blocks of 4 MiB each:
+
+```bash
+./dd-cpp if=input.bin of=output.bin bs=4M count=10
 ```
 
 Example output:
@@ -71,13 +78,11 @@ Example output:
 ```text
 10+0 records in
 10+0 records out
-40960 bytes copied
-Block size: 4096
+41943040 bytes copied
+Block size: 4194304
 ```
 
 ## Planned Enhancements / Roadmap
 
-* Copy until end-of-file (`EOF`) when `count=` is omitted
 * Support `stdin` / `stdout` as default I/O streams when `if=` or `of=` are omitted
-* Support size suffixes for `bs=` (e.g., `K`, `M`, `G`)
 * Additional `dd` options such as `skip=` and `seek=`
