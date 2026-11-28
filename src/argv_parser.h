@@ -22,6 +22,7 @@ class argv_parser
 {
 public:
     explicit argv_parser(int argc, char *argv[]);
+    /** @brief Default destructor. */
     ~argv_parser() = default;
 
     std::optional<std::string_view> if_name() const;
