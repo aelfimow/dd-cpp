@@ -1,3 +1,8 @@
+/**
+ * @file main.cpp
+ * @brief Entry point and block-copy loop for dd-cpp.
+ */
+
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -7,9 +12,16 @@
 
 #include "argv_parser.h"
 
-static constexpr size_t DefaultBlockSize = 512;
-static constexpr size_t DefaultBlockCount = 1;
+static constexpr size_t DefaultBlockSize = 512;  ///< Default block size in bytes.
+static constexpr size_t DefaultBlockCount = 1;  ///< Default number of blocks to copy.
 
+/**
+ * @brief Runs the block-wise binary copy utility and prints transfer statistics.
+ *
+ * @param argc Argument count passed by the runtime.
+ * @param argv Argument vector passed by the runtime.
+ * @return `EXIT_SUCCESS` on completion, or `EXIT_FAILURE` on invalid arguments or I/O errors.
+ */
 int main(int argc, char *argv[])
 try
 {
@@ -52,6 +64,7 @@ try
     size_t full_blocks_out { 0 };
     size_t partial_blocks_out { 0 };
 
+    // Stop when reaching the requested block count, EOF, or a partial read.
     while ((full_blocks_in + partial_blocks_in) < count)
     {
         infile.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
