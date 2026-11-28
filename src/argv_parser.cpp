@@ -31,11 +31,6 @@ argv_parser::argv_parser(int argc, char *argv[])
 }
 
 /**
- * @brief Default destructor.
- */
-argv_parser::~argv_parser() = default;
-
-/**
  * @brief Returns the input file path specified by `if=`.
  *
  * @return Input path view if `if=` is present and non-empty, otherwise `std::nullopt`.
