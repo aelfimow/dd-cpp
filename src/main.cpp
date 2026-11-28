@@ -6,17 +6,20 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "argv_parser.h"
 
-static constexpr size_t DefaultBlockSize = 512;  ///< Default block size in bytes.
-static constexpr size_t DefaultBlockCount = 1;  ///< Default number of blocks to copy.
+static constexpr size_t DefaultBlockSize = 512; ///< Default block size in bytes.
 
 /**
  * @brief Runs the block-wise binary copy utility and prints transfer statistics.
+ *
+ * Copies until `count` blocks have been read (when `count=` is specified)
+ * or until EOF is reached (when `count=` is omitted).
  *
  * @param argc Argument count passed by the runtime.
  * @param argv Argument vector passed by the runtime.
@@ -42,7 +45,7 @@ try
     std::string const if_name { *opt_if };
     std::string const of_name { *opt_of };
     auto const bs = ap.bs().value_or(DefaultBlockSize);
-    auto const count = ap.count().value_or(DefaultBlockCount);
+    std::optional<size_t> const count = ap.count();
 
     std::ifstream infile { if_name, std::ifstream::binary };
     if (!infile.good())
@@ -64,8 +67,8 @@ try
     size_t full_blocks_out { 0 };
     size_t partial_blocks_out { 0 };
 
-    // Stop when reaching the requested block count, EOF, or a partial read.
-    while ((full_blocks_in + partial_blocks_in) < count)
+    // Copy until EOF if count is omitted, or until count blocks have been read.
+    while (!count.has_value() || (full_blocks_in + partial_blocks_in) < *count)
     {
         infile.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
 
