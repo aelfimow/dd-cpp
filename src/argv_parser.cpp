@@ -6,6 +6,7 @@
 #include "argv_parser.h"
 
 #include <charconv>
+#include <limits>
 #include <system_error>
 
 /**
@@ -53,7 +54,8 @@ std::optional<std::string_view> argv_parser::of_name() const
 /**
  * @brief Returns the block size specified by `bs=`.
  *
- * @return Positive block size if `bs=` is a valid positive integer, otherwise `std::nullopt`.
+ * @return Block size in bytes if `bs=` is a valid positive integer with optional
+ *         binary suffix (`K`/`k`, `M`/`m`, `G`/`g`), otherwise `std::nullopt`.
  */
 std::optional<size_t> argv_parser::bs() const
 {
@@ -68,7 +70,8 @@ std::optional<size_t> argv_parser::bs() const
 /**
  * @brief Returns the block count specified by `count=`.
  *
- * @return Positive block count if `count=` is a valid positive integer, otherwise `std::nullopt`.
+ * @return Block count if `count=` is a valid positive integer with optional
+ *         binary suffix (`K`/`k`, `M`/`m`, `G`/`g`), otherwise `std::nullopt`.
  */
 std::optional<size_t> argv_parser::count() const
 {
@@ -106,10 +109,10 @@ std::optional<std::string_view> argv_parser::parse(std::string_view keyword) con
 }
 
 /**
- * @brief Parses a strict positive decimal integer using `std::from_chars`.
+ * @brief Parses a positive size with optional binary suffix (`K`/`k`, `M`/`m`, `G`/`g`).
  *
- * @param sv String view expected to contain only base-10 digits.
- * @return Parsed positive value if valid and non-zero, otherwise `std::nullopt`.
+ * @param sv String view containing a positive integer and optional single-char suffix.
+ * @return Total size if valid and within `size_t` bounds, otherwise `std::nullopt`.
  */
 std::optional<size_t> argv_parser::parse_positive_size(std::string_view sv)
 {
@@ -118,14 +121,48 @@ std::optional<size_t> argv_parser::parse_positive_size(std::string_view sv)
         return std::nullopt;
     }
 
-    size_t value { 0 };
-    // Require full consumption of sv and reject 0, overflow, or trailing characters.
-    auto const [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), value);
+    constexpr size_t KiB = 1024ULL;
+    constexpr size_t MiB = KiB * 1024ULL;
+    constexpr size_t GiB = MiB * 1024ULL;
 
-    if (ec != std::errc{} || ptr != sv.data() + sv.size() || value == 0)
+    size_t multiplier { 1 };
+    std::string_view num_part { sv };
+
+    char const last = sv.back();
+    if (last == 'K' || last == 'k')
+    {
+        multiplier = KiB;
+        num_part.remove_suffix(1);
+    }
+    else if (last == 'M' || last == 'm')
+    {
+        multiplier = MiB;
+        num_part.remove_suffix(1);
+    }
+    else if (last == 'G' || last == 'g')
+    {
+        multiplier = GiB;
+        num_part.remove_suffix(1);
+    }
+
+    if (num_part.empty())
     {
         return std::nullopt;
     }
 
-    return value;
+    size_t value { 0 };
+    // Require full consumption of num_part and reject 0, overflow, or trailing characters.
+    auto const [ptr, ec] = std::from_chars(num_part.data(), num_part.data() + num_part.size(), value);
+
+    if (ec != std::errc{} || ptr != num_part.data() + num_part.size() || value == 0)
+    {
+        return std::nullopt;
+    }
+
+    if (value > std::numeric_limits<size_t>::max() / multiplier)
+    {
+        return std::nullopt;
+    }
+
+    return value * multiplier;
 }
