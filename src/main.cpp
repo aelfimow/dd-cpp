@@ -54,9 +54,13 @@ static bool skip_input_blocks(std::ifstream &infile, std::vector<char> &buffer, 
         auto const gcount = infile.gcount();
 
         bool const read_failed = (gcount <= 0);
-        bool const read_not_enough = (static_cast<size_t>(gcount) != buffer.size());
+        if (read_failed)
+        {
+            return false;
+        }
 
-        if (read_failed or read_not_enough)
+        bool const read_not_enough = (static_cast<size_t>(gcount) != buffer.size());
+        if (read_not_enough)
         {
             return false;
         }
