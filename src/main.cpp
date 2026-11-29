@@ -27,12 +27,14 @@ static constexpr size_t DefaultBlockSize = 512; ///< Default block size in bytes
  */
 static bool skip_input_blocks(std::ifstream &infile, std::vector<char> &buffer, size_t bs, size_t blocks)
 {
-    if (blocks == 0)
+    bool const no_blocks = (blocks == 0);
+    if (no_blocks)
     {
         return true;
     }
 
-    if (bs > static_cast<size_t>(std::numeric_limits<std::streamoff>::max()) / blocks)
+    bool const numeric_overflow = (bs > (static_cast<size_t>(std::numeric_limits<std::streamoff>::max()) / blocks));
+    if (numeric_overflow)
     {
         throw std::runtime_error("Input skip offset exceeds streamoff range");
     }
@@ -50,7 +52,11 @@ static bool skip_input_blocks(std::ifstream &infile, std::vector<char> &buffer, 
     {
         infile.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
         auto const gcount = infile.gcount();
-        if (gcount <= 0 || static_cast<size_t>(gcount) != buffer.size())
+
+        bool const read_failed = (gcount <= 0);
+        bool const read_not_enough = (static_cast<size_t>(gcount) != buffer.size());
+
+        if (read_failed or read_not_enough)
         {
             return false;
         }
