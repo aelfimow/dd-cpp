@@ -8,13 +8,35 @@
 #include <iostream>
 #include <limits>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "argv_parser.h"
 
-static constexpr size_t DefaultBlockSize = 512; ///< Default block size in bytes.
+static constexpr size_t DefaultBlockSize = 512; ///< Default block size in bytes[cite: 6].
+
+/**
+ * @brief Splits a configuration line into whitespace-separated tokens.
+ *
+ * @param line Single line from an `args=` file.
+ * @return Vector of parsed argument tokens.
+ */
+static std::vector<std::string> split_line_tokens(std::string const &line)
+{
+    std::istringstream iss { line };
+    std::vector<std::string> tokens {};
+    std::string token {};
+
+    while (iss >> token)
+    {
+        tokens.push_back(std::move(token));
+    }
+
+    return tokens;
+}
 
 /**
  * @brief Skips `blocks` of size `bs` from `infile`, falling back to sequential reads.
@@ -111,17 +133,12 @@ static void seek_output_blocks(std::ofstream &outfile, size_t bs, size_t blocks,
 }
 
 /**
- * @brief Runs the block-wise binary copy utility and prints transfer statistics.
+ * @brief Executes a single copy job described by `ap`.
  *
- * @param argc Argument count passed by the runtime.
- * @param argv Argument vector passed by the runtime.
- * @return `EXIT_SUCCESS` on completion, or `EXIT_FAILURE` on invalid arguments or I/O errors.
+ * @param ap Parsed options for one transfer job.
  */
-int main(int argc, char *argv[])
-try
+static void run_copy_job(argv_parser const &ap)
 {
-    argv_parser ap { argc, argv };
-
     auto const opt_if = ap.if_name();
     if (not opt_if)
     {
@@ -229,7 +246,64 @@ try
     std::cout << full_blocks_out << "+" << partial_blocks_out << " records out\n";
     std::cout << total_bytes << " bytes copied\n";
     std::cout << "Block size: " << bs << "\n";
+}
 
+/**
+ * @brief Runs a single copy job from CLI arguments, or batch jobs from `args=<file>`.
+ *
+ * When `args=` is present, any other CLI arguments are ignored and each non-empty
+ * line of the specified file is executed as a separate copy job.
+ *
+ * @param argc Argument count passed by the runtime.
+ * @param argv Argument vector passed by the runtime.
+ * @return `EXIT_SUCCESS` on completion, or `EXIT_FAILURE` on invalid arguments or I/O errors.
+ */
+int main(int argc, char *argv[])
+try
+{
+    argv_parser cli_ap { argc, argv };
+    auto const opt_args_file = cli_ap.args_file();
+
+    if (opt_args_file)
+    {
+        std::string const args_path { *opt_args_file };
+        std::ifstream args_stream { args_path };
+        if (not args_stream.good())
+        {
+            throw std::runtime_error("Failed to open args file: " + args_path);
+        }
+
+        std::string line {};
+        size_t line_number { 0 };
+        while (std::getline(args_stream, line))
+        {
+            ++line_number;
+            if (not line.empty() and (line.back() == '\r'))
+            {
+                line.pop_back();
+            }
+
+            auto tokens = split_line_tokens(line);
+            if (tokens.empty())
+            {
+                continue;
+            }
+
+            try
+            {
+                argv_parser line_ap { std::move(tokens) };
+                run_copy_job(line_ap);
+            }
+            catch (std::exception const &exc)
+            {
+                throw std::runtime_error("In " + args_path + " line " + std::to_string(line_number) + ": " + exc.what());
+            }
+        }
+
+        return EXIT_SUCCESS;
+    }
+
+    run_copy_job(cli_ap);
     return EXIT_SUCCESS;
 }
 catch (std::exception const &exc)
