@@ -76,12 +76,14 @@ static bool skip_input_blocks(std::ifstream &infile, std::vector<char> &buffer, 
  */
 static void seek_output_blocks(std::ofstream &outfile, std::vector<char> &buffer, size_t bs, size_t blocks, std::string const &of_name)
 {
-    if (blocks == 0)
+    bool const no_blocks = (blocks == 0);
+    if (no_blocks)
     {
         return;
     }
 
-    if (bs > static_cast<size_t>(std::numeric_limits<std::streamoff>::max()) / blocks)
+    bool const numeric_overflow = (bs > static_cast<size_t>(std::numeric_limits<std::streamoff>::max()) / blocks);
+    if (numeric_overflow)
     {
         throw std::runtime_error("Output seek offset exceeds streamoff range");
     }
@@ -98,7 +100,7 @@ static void seek_output_blocks(std::ofstream &outfile, std::vector<char> &buffer
     for (size_t i = 0; i < blocks; ++i)
     {
         outfile.write(zeros.data(), static_cast<std::streamsize>(zeros.size()));
-        if (!outfile.good())
+        if (not outfile.good())
         {
             throw std::runtime_error("Seek write error on output file: " + of_name);
         }
