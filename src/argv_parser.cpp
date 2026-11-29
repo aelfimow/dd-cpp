@@ -84,6 +84,38 @@ std::optional<size_t> argv_parser::count() const
 }
 
 /**
+ * @brief Returns the number of input blocks to skip specified by `skip=`.
+ *
+ * @return Block count to skip if `skip=` is a valid positive integer with optional
+ *         binary suffix (`K`/`k`, `M`/`m`, `G`/`g`), otherwise `std::nullopt`.
+ */
+std::optional<size_t> argv_parser::skip() const
+{
+    auto const val = parse("skip=");
+    if (!val)
+    {
+        return std::nullopt;
+    }
+    return parse_positive_size(*val);
+}
+
+/**
+ * @brief Returns the number of output blocks to skip specified by `seek=`.
+ *
+ * @return Block count to seek past if `seek=` is a valid positive integer with optional
+ *         binary suffix (`K`/`k`, `M`/`m`, `G`/`g`), otherwise `std::nullopt`.
+ */
+std::optional<size_t> argv_parser::seek() const
+{
+    auto const val = parse("seek=");
+    if (!val)
+    {
+        return std::nullopt;
+    }
+    return parse_positive_size(*val);
+}
+
+/**
  * @brief Searches arguments for a leading keyword and returns its value slice.
  *
  * @param keyword Prefix including `=` (for example `"if="`).
