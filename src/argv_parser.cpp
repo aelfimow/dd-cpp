@@ -15,18 +15,19 @@
  * @param argc Number of command-line arguments.
  * @param argv Array of null-terminated argument strings.
  */
-argv_parser::argv_parser(int argc, char *argv[])
-    : m_argv {}
+argv_parser::argv_parser(int argc, char *argv[]):
+    m_argv {}
 {
-    if (argc > 0 && argv != nullptr)
+    if (argc > 0)
     {
         m_argv.reserve(static_cast<size_t>(argc));
-        for (int i = 0; i < argc; ++i)
+    }
+
+    for (int i = 0; i < argc; ++i)
+    {
+        if ((argv != nullptr) and (argv[i] != nullptr))
         {
-            if (argv[i] != nullptr)
-            {
-                m_argv.emplace_back(argv[i]);
-            }
+            m_argv.emplace_back(argv[i]);
         }
     }
 }
@@ -60,7 +61,7 @@ std::optional<std::string_view> argv_parser::of_name() const
 std::optional<size_t> argv_parser::bs() const
 {
     auto const val = parse("bs=");
-    if (!val)
+    if (not val)
     {
         return std::nullopt;
     }
@@ -76,7 +77,7 @@ std::optional<size_t> argv_parser::bs() const
 std::optional<size_t> argv_parser::count() const
 {
     auto const val = parse("count=");
-    if (!val)
+    if (not val)
     {
         return std::nullopt;
     }
@@ -92,7 +93,7 @@ std::optional<size_t> argv_parser::count() const
 std::optional<size_t> argv_parser::skip() const
 {
     auto const val = parse("skip=");
-    if (!val)
+    if (not val)
     {
         return std::nullopt;
     }
@@ -108,7 +109,7 @@ std::optional<size_t> argv_parser::skip() const
 std::optional<size_t> argv_parser::seek() const
 {
     auto const val = parse("seek=");
-    if (!val)
+    if (not val)
     {
         return std::nullopt;
     }
@@ -126,10 +127,12 @@ std::optional<std::string_view> argv_parser::parse(std::string_view keyword) con
     for (auto const &arg : m_argv)
     {
         std::string_view sv { arg };
-        if (sv.substr(0, keyword.size()) == keyword)
+
+        bool const keyword_found = (sv.substr(0, keyword.size()) == keyword);
+        if (keyword_found)
         {
             auto const value = sv.substr(keyword.size());
-            if (!value.empty())
+            if (not value.empty())
             {
                 return value;
             }
@@ -161,17 +164,17 @@ std::optional<size_t> argv_parser::parse_positive_size(std::string_view sv)
     std::string_view num_part { sv };
 
     char const last = sv.back();
-    if (last == 'K' || last == 'k')
+    if ((last == 'K') or (last == 'k'))
     {
         multiplier = KiB;
         num_part.remove_suffix(1);
     }
-    else if (last == 'M' || last == 'm')
+    else if ((last == 'M') or (last == 'm'))
     {
         multiplier = MiB;
         num_part.remove_suffix(1);
     }
-    else if (last == 'G' || last == 'g')
+    else if ((last == 'G') or (last == 'g'))
     {
         multiplier = GiB;
         num_part.remove_suffix(1);
@@ -186,12 +189,12 @@ std::optional<size_t> argv_parser::parse_positive_size(std::string_view sv)
     // Require full consumption of num_part and reject 0, overflow, or trailing characters.
     auto const [ptr, ec] = std::from_chars(num_part.data(), num_part.data() + num_part.size(), value);
 
-    if (ec != std::errc{} || ptr != num_part.data() + num_part.size() || value == 0)
+    if ((ec != std::errc{}) or (ptr != num_part.data() + num_part.size()) or (value == 0))
     {
         return std::nullopt;
     }
 
-    if (value > std::numeric_limits<size_t>::max() / multiplier)
+    if (value > (std::numeric_limits<size_t>::max() / multiplier))
     {
         return std::nullopt;
     }
