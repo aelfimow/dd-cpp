@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -16,10 +17,91 @@
 static constexpr size_t DefaultBlockSize = 512; ///< Default block size in bytes.
 
 /**
- * @brief Runs the block-wise binary copy utility and prints transfer statistics.
+ * @brief Skips `blocks` of size `bs` from `infile`, falling back to sequential reads.
  *
- * Copies until `count` blocks have been read (when `count=` is specified)
- * or until EOF is reached (when `count=` is omitted).
+ * @param infile Input binary stream.
+ * @param buffer Scratch buffer used for fallback reads when seeking is unsupported.
+ * @param bs Block size in bytes.
+ * @param blocks Number of blocks to skip.
+ * @return `true` if the requested blocks were skipped, `false` if EOF was hit early.
+ */
+static bool skip_input_blocks(std::ifstream &infile, std::vector<char> &buffer, size_t bs, size_t blocks)
+{
+    if (blocks == 0)
+    {
+        return true;
+    }
+
+    if (bs > static_cast<size_t>(std::numeric_limits<std::streamoff>::max()) / blocks)
+    {
+        throw std::runtime_error("Input skip offset exceeds streamoff range");
+    }
+
+    auto const total_skip = static_cast<std::streamoff>(bs * blocks);
+    infile.seekg(total_skip, std::ios::cur);
+    if (infile.good())
+    {
+        return true;
+    }
+
+    // Fallback for non-seekable streams (e.g., pipes).
+    infile.clear();
+    for (size_t i = 0; i < blocks; ++i)
+    {
+        infile.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+        auto const gcount = infile.gcount();
+        if (gcount <= 0 || static_cast<size_t>(gcount) != buffer.size())
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * @brief Advances `outfile` by `blocks` of size `bs`, padding with zeros if needed.
+ *
+ * @param outfile Output binary stream.
+ * @param buffer Scratch buffer used for zero-padding when seeking is unsupported.
+ * @param bs Block size in bytes.
+ * @param blocks Number of blocks to seek past.
+ * @param of_name Output path for error reporting.
+ */
+static void seek_output_blocks(std::ofstream &outfile, std::vector<char> &buffer, size_t bs, size_t blocks, std::string const &of_name)
+{
+    if (blocks == 0)
+    {
+        return;
+    }
+
+    if (bs > static_cast<size_t>(std::numeric_limits<std::streamoff>::max()) / blocks)
+    {
+        throw std::runtime_error("Output seek offset exceeds streamoff range");
+    }
+
+    auto const total_seek = static_cast<std::streamoff>(bs * blocks);
+    outfile.seekp(total_seek, std::ios::beg);
+    if (outfile.good())
+    {
+        return;
+    }
+
+    outfile.clear();
+    std::vector<char> zeros(bs, '\0');
+    for (size_t i = 0; i < blocks; ++i)
+    {
+        outfile.write(zeros.data(), static_cast<std::streamsize>(zeros.size()));
+        if (!outfile.good())
+        {
+            throw std::runtime_error("Seek write error on output file: " + of_name);
+        }
+    }
+    buffer.shrink_to_fit(); // No-op on capacity, keeps buffer untouched.
+}
+
+/**
+ * @brief Runs the block-wise binary copy utility and prints transfer statistics.
  *
  * @param argc Argument count passed by the runtime.
  * @param argv Argument vector passed by the runtime.
@@ -46,6 +128,8 @@ try
     std::string const of_name { *opt_of };
     auto const bs = ap.bs().value_or(DefaultBlockSize);
     std::optional<size_t> const count = ap.count();
+    auto const skip = ap.skip().value_or(0);
+    auto const seek = ap.seek().value_or(0);
 
     std::ifstream infile { if_name, std::ifstream::binary };
     if (!infile.good())
@@ -53,13 +137,36 @@ try
         throw std::runtime_error("Failed to open input file: " + if_name);
     }
 
-    std::ofstream outfile { of_name, std::ofstream::binary };
+    // Preserve existing contents when seeking into the output file; truncate otherwise.
+    auto const out_mode = (seek > 0)
+        ? (std::ios::in | std::ios::out | std::ios::binary)
+        : (std::ios::out | std::ios::binary | std::ios::trunc);
+
+    std::ofstream outfile { of_name, out_mode };
+    if (!outfile.good() && seek > 0)
+    {
+        // Create file first if it does not yet exist when seek>0 is requested.
+        std::ofstream create_file { of_name, std::ios::out | std::ios::binary };
+        create_file.close();
+        outfile.open(of_name, out_mode);
+    }
+
     if (!outfile.good())
     {
         throw std::runtime_error("Failed to open output file: " + of_name);
     }
 
     std::vector<char> buffer(bs);
+
+    if (skip > 0)
+    {
+        skip_input_blocks(infile, buffer, bs, skip);
+    }
+
+    if (seek > 0)
+    {
+        seek_output_blocks(outfile, buffer, bs, seek, of_name);
+    }
 
     size_t total_bytes { 0 };
     size_t full_blocks_in { 0 };
