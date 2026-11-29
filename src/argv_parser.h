@@ -29,6 +29,8 @@ public:
     std::optional<std::string_view> of_name() const;
     std::optional<size_t> bs() const;
     std::optional<size_t> count() const;
+    std::optional<size_t> skip() const;
+    std::optional<size_t> seek() const;
 
 private:
     std::vector<std::string> m_argv; ///< Owned copies of command-line arguments.
