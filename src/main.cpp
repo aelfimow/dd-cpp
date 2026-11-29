@@ -73,12 +73,11 @@ static bool skip_input_blocks(std::ifstream &infile, std::vector<char> &buffer, 
  * @brief Advances `outfile` by `blocks` of size `bs`, padding with zeros if needed.
  *
  * @param outfile Output binary stream.
- * @param buffer Scratch buffer used for zero-padding when seeking is unsupported.
  * @param bs Block size in bytes.
  * @param blocks Number of blocks to seek past.
  * @param of_name Output path for error reporting.
  */
-static void seek_output_blocks(std::ofstream &outfile, std::vector<char> &buffer, size_t bs, size_t blocks, std::string const &of_name)
+static void seek_output_blocks(std::ofstream &outfile, size_t bs, size_t blocks, std::string const &of_name)
 {
     bool const no_blocks = (blocks == 0);
     if (no_blocks)
@@ -109,7 +108,6 @@ static void seek_output_blocks(std::ofstream &outfile, std::vector<char> &buffer
             throw std::runtime_error("Seek write error on output file: " + of_name);
         }
     }
-    buffer.shrink_to_fit(); // No-op on capacity, keeps buffer untouched.
 }
 
 /**
@@ -173,13 +171,17 @@ try
     bool const do_skip = (skip > 0);
     if (do_skip)
     {
-        skip_input_blocks(infile, buffer, bs, skip);
+        bool const skipped = skip_input_blocks(infile, buffer, bs, skip);
+        if (not skipped)
+        {
+            throw std::runtime_error("Failed to skip blocks of input file: " + if_name);
+        }
     }
 
     bool const do_seek = (seek > 0);
     if (do_seek)
     {
-        seek_output_blocks(outfile, buffer, bs, seek, of_name);
+        seek_output_blocks(outfile, bs, seek, of_name);
     }
 
     size_t total_bytes { 0 };
