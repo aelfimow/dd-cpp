@@ -121,13 +121,13 @@ try
     argv_parser ap { argc, argv };
 
     auto const opt_if = ap.if_name();
-    if (!opt_if)
+    if (not opt_if)
     {
         throw std::runtime_error("Missing required input file (if=<path>)");
     }
 
     auto const opt_of = ap.of_name();
-    if (!opt_of)
+    if (not opt_of)
     {
         throw std::runtime_error("Missing required output file (of=<path>)");
     }
@@ -140,7 +140,7 @@ try
     auto const seek = ap.seek().value_or(0);
 
     std::ifstream infile { if_name, std::ifstream::binary };
-    if (!infile.good())
+    if (not infile.good())
     {
         throw std::runtime_error("Failed to open input file: " + if_name);
     }
@@ -151,7 +151,7 @@ try
         : (std::ios::out | std::ios::binary | std::ios::trunc);
 
     std::ofstream outfile { of_name, out_mode };
-    if (!outfile.good() && seek > 0)
+    if (not outfile.good() and (seek > 0))
     {
         // Create file first if it does not yet exist when seek>0 is requested.
         std::ofstream create_file { of_name, std::ios::out | std::ios::binary };
@@ -159,19 +159,21 @@ try
         outfile.open(of_name, out_mode);
     }
 
-    if (!outfile.good())
+    if (not outfile.good())
     {
         throw std::runtime_error("Failed to open output file: " + of_name);
     }
 
     std::vector<char> buffer(bs);
 
-    if (skip > 0)
+    bool const do_skip = (skip > 0);
+    if (do_skip)
     {
         skip_input_blocks(infile, buffer, bs, skip);
     }
 
-    if (seek > 0)
+    bool const do_seek = (seek > 0);
+    if (do_seek)
     {
         seek_output_blocks(outfile, buffer, bs, seek, of_name);
     }
@@ -183,12 +185,13 @@ try
     size_t partial_blocks_out { 0 };
 
     // Copy until EOF if count is omitted, or until count blocks have been read.
-    while (!count.has_value() || (full_blocks_in + partial_blocks_in) < *count)
+    while (not count.has_value() or ((full_blocks_in + partial_blocks_in) < *count))
     {
         infile.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
 
         auto const gcount = infile.gcount();
-        if (gcount <= 0)
+        bool const read_failed = (gcount <= 0);
+        if (read_failed)
         {
             break;
         }
@@ -200,7 +203,7 @@ try
         full_blocks_in += is_partial ? 0 : 1;
 
         outfile.write(buffer.data(), static_cast<std::streamsize>(bytes_read));
-        if (!outfile.good())
+        if (not outfile.good())
         {
             throw std::runtime_error("Write error on output file: " + of_name);
         }
