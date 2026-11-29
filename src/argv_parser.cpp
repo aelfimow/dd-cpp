@@ -8,6 +8,7 @@
 #include <charconv>
 #include <limits>
 #include <system_error>
+#include <utility>
 
 /**
  * @brief Constructs the parser from standard `main` arguments.
@@ -33,6 +34,16 @@ argv_parser::argv_parser(int argc, char *argv[]):
 }
 
 /**
+ * @brief Constructs the parser from an existing list of argument tokens.
+ *
+ * @param args Pre-split argument strings (for example from a single line of an `args=` file).
+ */
+argv_parser::argv_parser(std::vector<std::string> args):
+    m_argv { std::move(args) }
+{
+}
+
+/**
  * @brief Returns the input file path specified by `if=`.
  *
  * @return Input path view if `if=` is present and non-empty, otherwise `std::nullopt`.
@@ -50,6 +61,16 @@ std::optional<std::string_view> argv_parser::if_name() const
 std::optional<std::string_view> argv_parser::of_name() const
 {
     return parse("of=");
+}
+
+/**
+ * @brief Returns the batch argument file path specified by `args=`.
+ *
+ * @return File path view if `args=` is present and non-empty, otherwise `std::nullopt`.
+ */
+std::optional<std::string_view> argv_parser::args_file() const
+{
+    return parse("args=");
 }
 
 /**
